@@ -11,6 +11,8 @@ Install all the libraries with:
 
     python -m pip install -r requirements.txt
 
+Download the MediaPipe hand model into models/:
+curl.exe -L -o models/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task
 
 ## File header (required on every .py file)
 

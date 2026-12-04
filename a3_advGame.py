@@ -20,6 +20,9 @@ import pandas as pd
 
 from preprocessing import normalise_hand
 
+from a1_state import State
+from a2_agent import Agent
+
 # ---------------------------------------------------------------------------
 # Model Configuration
 # ---------------------------------------------------------------------------
@@ -149,22 +152,186 @@ def classify_landmarks(
     return str(prediction[0])
 
 
-# Test the hand landmark extraction function
-if __name__ == '__main__':
-    # Load once and keep the model bundle in memory for inference.
-    classifier = load_classifier()
-    test_image = (
-        Path(__file__).resolve().parent
-        / "AI_CSW_001"
-        / "A"
-        / "100430639_A_2.jpg"
-    )
-    # Extract the hand landmarks from the test image
-    landmarks = extract_landmarks(test_image)
-    if np.count_nonzero(landmarks) == 0:
-        print(f"No hand detected in {test_image}; returned 63 zeros.")
+# ---------------------------------------------------------------------------
+# Human move from a hand sign (Task 8)
+# ---------------------------------------------------------------------------
+
+def capture_frame(camera_index=0):
+    """Show the webcam until RETURN is pressed, then return that frame.
+
+    Returns None if ESC is pressed or the camera cannot be opened.
+    """
+    cap = cv2.VideoCapture(camera_index)
+    if not cap.isOpened():
+        print("Could not open the webcam.")
+        return None
+
+    frame = None
+    print("Make the sign, then press RETURN to take a snapshot (ESC to cancel).")
+    while True:
+        ok, current = cap.read()
+        if not ok:
+            print("Could not read from the webcam.")
+            break
+        cv2.imshow("Hinger - show your hand sign", current)
+        key = cv2.waitKey(1) & 0xFF
+        if key == 13:      # RETURN: keep this frame
+            frame = current
+            break
+        if key == 27:      # ESC: cancel
+            break
+
+    cap.release()
+    cv2.destroyAllWindows()
+    return frame
+
+
+def get_move(model_bundle, source=None):
+    """Return the move letter ('A'-'Z') for a hand sign, or None if no hand.
+
+    model_bundle : the classifier loaded once by load_classifier(), so it
+                   stays in memory for the whole game loop.
+    source       : a filename of a stored test image, or None to take a
+                   snapshot from the webcam.
+    """
+    if source is None:
+        image = capture_frame()
+        if image is None:
+            return None
     else:
-        print(f"Extracted {landmarks.size} values from {test_image}:")
-        print(landmarks)
-        letter = classify_landmarks(landmarks, classifier)
-        print(f"Predicted ASL letter: {letter}")
+        image = source
+
+    landmarks = extract_landmarks(image)                  # MediaPipe -> 63 values
+    letter = classify_landmarks(landmarks, model_bundle)  # same preprocessing as training
+    if letter is not None:
+        letter = letter.upper()
+    return letter
+
+
+# ---------------------------------------------------------------------------
+# Game loop (based on play() from the Week 3 lab and a3_game.py)
+# ---------------------------------------------------------------------------
+
+def move_cost(state, move):
+    """Cost of a move = number of active neighbours of that cell."""
+    index = ord(move) - 65
+    row, col = index // 5, index % 5
+    return sum(1 for r, c in state.neighbours(row, col) if state.isActive(r, c))
+
+
+def is_legal(state, move):
+    """A legal move is a letter A-Y on a cell that still has a counter."""
+    if move is None or len(move) != 1 or not "A" <= move <= "Y":
+        return False
+    index = ord(move) - 65
+    return state.isActive(index // 5, index % 5)
+
+
+def human_move(model_bundle):
+    """Ask the human how to give a move, then read it from a hand sign."""
+    print("Type an image filename, or press ENTER to use the webcam:")
+    answer = input("> ").strip().strip('"')
+    source = answer if answer else None
+    try:
+        move = get_move(model_bundle, source)
+    except FileNotFoundError as error:
+        print(error)
+        return None
+    print("Recognised sign:", move)
+    return move
+
+
+def play(state, agentA, agentB, model_bundle, mode="minimax"):
+    """Play Hinger. An agent of None means a human who plays with hand signs.
+
+    Returns the winner's name, or None for a draw.
+    """
+    players = [("Player A", agentA), ("Player B", agentB)]
+    scores = {"Player A": 100, "Player B": 100}
+    turn = 0
+
+    while state.activeCells():
+        name, agent = players[turn % 2]
+        other = players[(turn + 1) % 2][0]
+        print(f"\n{name}'s turn   (A: {scores['Player A']}  B: {scores['Player B']})")
+        print(state)
+
+        if agent is None:
+            move = human_move(model_bundle)
+        else:
+            move = agent.next_move(state, mode)
+            print(f"{name} ({agent.name}) plays {move}")
+
+        # Z means the player concedes and loses
+        if move == "Z":
+            print(f"{name} played Z and concedes. {other} wins.")
+            return other
+
+        # An illegal move (or no hand seen) loses the game, as in the Week 3 lab
+        if not is_legal(state, move):
+            print(f"{name} made an illegal move ({move}). {other} wins.")
+            return other
+
+        hingers = state.numHingers()[1]
+        bonus = 100 if move in hingers else 0
+        cost = move_cost(state, move)
+        scores[name] += bonus - cost
+        print(f"{name} plays {move}: cost {cost}, bonus {bonus}")
+
+        state = state.move(move)
+        turn += 1
+
+    print("\nAll counters removed.")
+    print(f"Final scores  A: {scores['Player A']}  B: {scores['Player B']}")
+    if scores["Player A"] > scores["Player B"]:
+        print("Player A wins.")
+        return "Player A"
+    if scores["Player B"] > scores["Player A"]:
+        print("Player B wins.")
+        return "Player B"
+    print("Draw.")
+    return None
+
+
+def tester():
+    """Check get_move() on a stored image, then play a short game."""
+    classifier = load_classifier()          # loaded once, kept in memory
+
+    test_image = (Path(__file__).resolve().parent
+                  / "AI_CSW_001" / "A" / "100430639_A_2.jpg")
+    print("get_move on a stored image:", get_move(classifier, test_image),
+          "(expected A)")
+
+    # Small board so the minimax agent answers quickly
+    board = [
+        [1, 0, 0, 0, 0],
+        [1, 1, 0, 0, 0],
+        [0, 0, 1, 0, 0],
+        [0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+    ]
+    play(State(board), None, Agent("B13"), classifier)
+
+
+# Test the hand landmark extraction function
+#if __name__ == '__main__':
+#    # Load once and keep the model bundle in memory for inference.
+#    classifier = load_classifier()
+#    test_image = (
+#        Path(__file__).resolve().parent
+#        / "AI_CSW_001"
+#        / "A"
+#        / "100430639_A_2.jpg"
+#    )
+#    # Extract the hand landmarks from the test image
+#    landmarks = extract_landmarks(test_image)
+#    if np.count_nonzero(landmarks) == 0:
+#        print(f"No hand detected in {test_image}; returned 63 zeros.")
+#    else:
+#        print(f"Extracted {landmarks.size} values from {test_image}:")
+#        print(landmarks)
+#        letter = classify_landmarks(landmarks, classifier)
+#        print(f"Predicted ASL letter: {letter}")
+
+if __name__ == '__main__':
+    tester()

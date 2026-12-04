@@ -10,11 +10,15 @@ game using hand pose recognition
 """
 
 from pathlib import Path
-from typing import Union
+import pickle
+from typing import Any, Dict, Optional, Union
 
 import cv2
 import mediapipe as mp
 import numpy as np
+import pandas as pd
+
+from preprocessing import normalise_hand
 
 # ---------------------------------------------------------------------------
 # Model Configuration
@@ -24,6 +28,10 @@ import numpy as np
 HAND_LANDMARKER_MODEL = (
     Path(__file__).resolve().parent / "models" / "hand_landmarker.task"
 )
+CLASSIFIER_MODEL = Path(__file__).resolve().parent / "models" / "mlp.pkl"
+FEATURE_COLUMNS = [
+    f"landmark_{i}_{axis}" for i in range(21) for axis in "xyz"
+]
 
 # ---------------------------------------------------------------------------
 # Hand Landmark Extraction
@@ -94,8 +102,57 @@ def extract_landmarks(
         dtype=np.float64,
     )
 
+
+# ---------------------------------------------------------------------------
+# ASL Classifier
+# ---------------------------------------------------------------------------
+
+def load_classifier(
+    model_path: Union[str, Path] = CLASSIFIER_MODEL,
+) -> Dict[str, Any]:
+    """Load the selected classifier bundle and its fitted training scaler."""
+    model_path = Path(model_path)
+    if not model_path.is_file():
+        raise FileNotFoundError(f"Classifier model not found at {model_path}")
+
+    with model_path.open("rb") as model_file:
+        model_bundle = pickle.load(model_file)
+
+    required_keys = {"model", "scaler"}
+    if not isinstance(model_bundle, dict) or not required_keys.issubset(model_bundle):
+        raise ValueError(f"Invalid classifier bundle in {model_path}")
+    return model_bundle
+
+
+def classify_landmarks(
+    landmarks: np.ndarray,
+    model_bundle: Dict[str, Any],
+) -> Optional[str]:
+    """Apply training preprocessing and predict the hand's ASL letter.
+
+    Returns ``None`` for the all-zero vector used when no hand is detected.
+    """
+    features = np.asarray(landmarks, dtype=np.float64)
+    if features.shape != (len(FEATURE_COLUMNS),):
+        raise ValueError(
+            f"Expected {len(FEATURE_COLUMNS)} landmark values, got {features.shape}"
+        )
+    if not np.isfinite(features).all():
+        raise ValueError("Landmark features must all be finite numbers")
+    if not np.any(features):
+        return None
+
+    hand = pd.DataFrame([features], columns=FEATURE_COLUMNS)
+    normalised_features = normalise_hand(hand).to_numpy()
+    scaled_features = model_bundle["scaler"].transform(normalised_features)
+    prediction = model_bundle["model"].predict(scaled_features)
+    return str(prediction[0])
+
+
 # Test the hand landmark extraction function
 if __name__ == '__main__':
+    # Load once and keep the model bundle in memory for inference.
+    classifier = load_classifier()
     test_image = (
         Path(__file__).resolve().parent
         / "AI_CSW_001"
@@ -109,3 +166,5 @@ if __name__ == '__main__':
     else:
         print(f"Extracted {landmarks.size} values from {test_image}:")
         print(landmarks)
+        letter = classify_landmarks(landmarks, classifier)
+        print(f"Predicted ASL letter: {letter}")

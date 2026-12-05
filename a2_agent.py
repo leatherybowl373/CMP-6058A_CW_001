@@ -50,6 +50,26 @@ class Agent:
                     best_move = move
 
             return best_move
+        elif mode == "alphabeta":
+
+            best_move = None
+            best_score = float("-inf")
+
+            for child, move in state.successors():
+
+                score = self.alphabeta(
+                    child,
+                    4,
+                    float("-inf"),
+                    float("inf"),
+                    False
+                )
+
+                if score > best_score:
+                    best_score = score
+                    best_move = move
+
+            return best_move
     
     def evaluate(self, state):
         """
@@ -101,8 +121,33 @@ class Agent:
 
             return best
 
-    def alphabeta(self, state, depth, alpha, beta):
-        pass
+    def alphabeta(self, state, depth, alpha, beta, maximizing=True):
+        """
+        Minimax with alpha-beta pruning.
+        alpha: best score the maximiser can already guarantee
+        beta:  best score the minimiser can already guarantee
+        """
+        if depth == 0 or len(state.activeCells()) == 0:
+            return self.evaluate(state)
+
+        if maximizing:
+            best = float("-inf")
+            for child, move in state.successors():
+                value = self.alphabeta(child, depth - 1, alpha, beta, False)
+                best = max(best, value)
+                alpha = max(alpha, best)
+                if alpha >= beta:   # minimiser would never allow this branch
+                    break
+            return best
+        else:
+            best = float("inf")
+            for child, move in state.successors():
+                value = self.alphabeta(child, depth - 1, alpha, beta, True)
+                best = min(best, value)
+                beta = min(beta, best)
+                if alpha >= beta:   # maximiser would never allow this branch
+                    break
+            return best
 
 def tester():
     agent = Agent("B13")

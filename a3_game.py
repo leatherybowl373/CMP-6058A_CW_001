@@ -306,8 +306,13 @@ class GameUI:
 
         self.score_lbl.config(text=f"Score  A: {self.scores['A']}    B: {self.scores['B']}")
 
-
-if __name__ == "__main__":
+def play():
     root = tk.Tk()
     GameUI(root)
     root.mainloop()
+
+def tester():
+    play()
+
+if __name__ == "__main__":
+    tester()

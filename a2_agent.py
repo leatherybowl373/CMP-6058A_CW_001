@@ -1,6 +1,6 @@
 """
 Hinger Project
-Coursework 001 for: CMP-7058A Artificial Intelligence
+Coursework 001 for: CMP-6058A Artificial Intelligence
 
 @aim : To implement the game of Hinger, a two-player game played on a 5x5 grid,
  where players take turns to place their pieces on the board. 

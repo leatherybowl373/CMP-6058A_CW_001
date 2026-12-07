@@ -1,6 +1,6 @@
 """
 Hinger Project
-Coursework 001 for: CMP-7058A Artificial Intelligence
+Coursework 001 for: CMP-6058A Artificial Intelligence
 
 @aim : Deploying the best trained classifier in a human-computer interface to play the Hinger
 game using hand pose recognition

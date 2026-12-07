@@ -1,7 +1,18 @@
 """
-GUI for the Hinger game.
-Put this file in the same folder as a1_state.py and a2_agent.py, then run:
-    python a3_gui.py
+Hinger Project
+Coursework 001 for: CMP-7058A Artificial Intelligence
+
+@aim : To implement the game of Hinger, 
+a two-player game played on a 5x5 grid, 
+where players take turns to place their pieces on the board. 
+The goal is to create regions of connected pieces and 
+to maximize the number of regions while minimizing the opponent's regions.
+@author: B13 (100430639, 100432516, 100463712, and 100463800)
+@date:   04/12/2026
+
+The Tkinter GUI from a3_game.py is built into this file: a human player can
+still click a cell, or give a move with a hand sign from the webcam or a
+stored image.
 """
 
 import random

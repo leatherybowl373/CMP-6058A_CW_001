@@ -1,10 +1,13 @@
 """
-Author : Elliot Ruff
-On : 2026-10-31
-Aim : Create a class called Agnent
-used to model a player 
-capable of making strategic decisions 
-in the Hinger game
+Hinger Project
+Coursework 001 for: CMP-7058A Artificial Intelligence
+
+@aim : To implement the game of Hinger, a two-player game played on a 5x5 grid,
+ where players take turns to place their pieces on the board. 
+ The goal is to create regions of connected pieces 
+ and to maximize the number of regions while minimizing the opponent's regions.
+@author: B13 (100430639, 100432516, 100463712, and 100463800)
+@date:   04/12/2026.
 """
 from a1_state import State
 

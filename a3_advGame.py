@@ -38,6 +38,9 @@ HAND_LANDMARKER_MODEL = (
     Path(__file__).resolve().parent / "models" / "hand_landmarker.task"
 )
 CLASSIFIER_MODEL = Path(__file__).resolve().parent / "models" / "mlp.pkl"
+ASL_ALPHABET_CHART = (
+    Path(__file__).resolve().parent / "image" / "asl-alphabet-capitals.png"
+)
 FEATURE_COLUMNS = [
     f"landmark_{i}_{axis}" for i in range(21) for axis in "xyz"
 ]
@@ -431,6 +434,19 @@ class GameUI:
         self.key = tk.Canvas(right, width=5 * CELL, height=5 * CELL,
                              bg=BG, highlightthickness=0)
         self.key.pack(pady=4)
+
+        reference = tk.Frame(frame, bg=BG)
+        reference.grid(row=0, column=2, padx=10)
+        tk.Label(reference, text="ASL Alphabet Reference", bg=BG, fg=TEXT,
+                 font=("Helvetica", 11, "bold")).pack(pady=(0, 4))
+        try:
+            self.asl_chart_image = tk.PhotoImage(file=str(ASL_ALPHABET_CHART))
+            self.asl_chart_image = self.asl_chart_image.subsample(5, 5)
+            tk.Label(reference, image=self.asl_chart_image, bg=BG,
+                     highlightthickness=0).pack(pady=4)
+        except tk.TclError as error:
+            tk.Label(reference, text=f"Could not load ASL chart: {error}",
+                     bg=BG, fg="#f38ba8").pack(pady=4)
 
     def build_info(self):
         self.status = tk.Label(self.root, text="", bg=BG, fg=TEXT, font=("Helvetica", 12, "bold"))
